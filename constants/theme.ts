@@ -1,41 +1,70 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
+import { DarkTheme, DefaultTheme, type Theme } from '@react-navigation/native';
 import { Platform } from 'react-native';
-
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
+    text: '#2A3531',
+    textMuted: '#6B7A74',
+    background: '#F2F8F5',
+    surface: '#FFFFFF',
+    border: 'rgba(88, 140, 118, 0.22)',
+    tint: '#4F9178',
+    link: '#7D6E9E',
+    icon: '#6E8880',
+    tabIconDefault: '#A8BDB6',
+    tabIconSelected: '#4F9178',
+    error: '#B07878',
+    headerTint: '#D4EDE4',
+    headerTintDark: '#2A3531',
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
+    text: '#E6F0EC',
+    textMuted: '#9CA8A3',
+    background: '#141A18',
+    surface: '#1C2320',
+    border: 'rgba(130, 180, 160, 0.24)',
+    tint: '#6BC9A0',
+    link: '#B8A8D8',
+    icon: '#8FA59A',
+    tabIconDefault: '#5A6860',
+    tabIconSelected: '#8BD4B8',
+    error: '#D4A0A0',
+    headerTint: '#1E2E28',
+    headerTintDark: '#E6F0EC',
+  },
+};
+
+export const NavigationThemeLight: Theme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: Colors.light.tint,
+    background: Colors.light.background,
+    card: Colors.light.surface,
+    text: Colors.light.text,
+    border: Colors.light.border,
+    notification: Colors.light.link,
+  },
+};
+
+export const NavigationThemeDark: Theme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: Colors.dark.tint,
+    background: Colors.dark.background,
+    card: Colors.dark.surface,
+    text: Colors.dark.text,
+    border: Colors.dark.border,
+    notification: Colors.dark.link,
   },
 };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {

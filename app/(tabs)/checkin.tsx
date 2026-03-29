@@ -258,13 +258,12 @@ const styles = StyleSheet.create({
   },
   dateLine: {
     fontSize: 15,
-    marginBottom: 8,
   },
   clock: {
     fontSize: 44,
     fontWeight: '300',
     letterSpacing: -1,
-    marginBottom: 20,
+    paddingTop: 25,
   },
   hint: {
     fontSize: 15,

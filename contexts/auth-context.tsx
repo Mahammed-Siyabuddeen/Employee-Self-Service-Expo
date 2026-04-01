@@ -1,11 +1,12 @@
-import { frappeLogin } from '@/lib/frappe-auth';
-import { clearSession, getSession, setSession, type SessionPayload } from '@/lib/session';
+import { logoutRemoteSession } from '@/lib/frappe-api';
+import { frappeVerifyTokenAuth, normalizeQrDomain, parseQrPayload } from '@/lib/frappe-token-auth';
+import { clearSession, getSession, setTokenSession, type SessionPayload } from '@/lib/session';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 type AuthContextValue = {
   session: SessionPayload | null;
   isReady: boolean;
-  login: (baseUrl: string, email: string, password: string) => Promise<void>;
+  loginWithQrPayload: (rawJson: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -29,14 +30,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (baseUrl: string, email: string, password: string) => {
-    const payload = await frappeLogin(baseUrl, email, password);
-    const withEmail = { ...payload, email: email.trim() };
-    await setSession(payload.baseUrl, payload.sid, email.trim());
-    setSessionState(withEmail);
+  const loginWithQrPayload = useCallback(async (rawJson: string) => {
+    const qr = parseQrPayload(rawJson);
+    const baseUrl = normalizeQrDomain(qr.domain);
+    const email = await frappeVerifyTokenAuth(baseUrl, qr.api_key, qr.api_secret);
+    await setTokenSession(baseUrl, qr.api_key, qr.api_secret, email);
+    setSessionState({
+      auth: 'token',
+      baseUrl,
+      apiKey: qr.api_key,
+      apiSecret: qr.api_secret,
+      email,
+    });
   }, []);
 
   const logout = useCallback(async () => {
+    await logoutRemoteSession();
     await clearSession();
     setSessionState(null);
   }, []);
@@ -45,10 +54,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       session,
       isReady,
-      login,
+      loginWithQrPayload,
       logout,
     }),
-    [session, isReady, login, logout]
+    [session, isReady, loginWithQrPayload, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

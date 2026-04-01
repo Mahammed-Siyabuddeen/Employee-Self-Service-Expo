@@ -7,6 +7,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+ import { sessionIdentityKey } from '@/lib/session';
 
 export default function TabLayout() {
   const { session, isReady } = useAuth();
@@ -22,6 +23,7 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      key={sessionIdentityKey(session)}
       screenOptions={{
         tabBarActiveTintColor: c.tint,
         tabBarInactiveTintColor: c.tabIconDefault,

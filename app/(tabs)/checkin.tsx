@@ -6,7 +6,8 @@ import { useAuth } from '@/contexts/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { formatGregorianLongDate, formatGregorianTimeHms } from '@/lib/display-datetime';
 import { frappeFetch } from '@/lib/frappe-api';
-import { useCallback, useEffect, useState } from 'react';
+import { sessionIdentityKey } from '@/lib/session';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -48,6 +49,7 @@ export default function CheckinScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const c = Colors[colorScheme];
   const { session } = useAuth();
+  const sessionIdentity = useMemo(() => sessionIdentityKey(session ?? null), [session]);
   const [time, setTime] = useState(formatNow);
   const [lastAction, setLastAction] = useState<string | null>(null);
   const [todayStatus, setTodayStatus] = useState<'IN' | 'OUT' | null>(null);
@@ -115,6 +117,12 @@ export default function CheckinScreen() {
       setTodayStatus(null);
     }
   }, [getEmployeeId]);
+
+  useEffect(() => {
+    setLastAction(null);
+    setTodayStatus(null);
+    setError(null);
+  }, [sessionIdentity]);
 
   useEffect(() => {
     loadTodayStatus();

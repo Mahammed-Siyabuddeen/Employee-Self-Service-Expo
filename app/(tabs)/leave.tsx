@@ -10,6 +10,7 @@ import {
   getLeaveDetails,
   submitLeaveApplication,
 } from '@/lib/leave-application';
+import { sessionIdentityKey } from '@/lib/session';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -68,11 +69,7 @@ export default function LeaveScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const c = Colors[colorScheme];
 
-  const sessionKey = useMemo(
-    () =>
-      session?.baseUrl && session?.sid ? `${session.baseUrl}|${session.sid}|${session.email ?? ''}` : '',
-    [session?.baseUrl, session?.sid, session?.email]
-  );
+  const sessionKey = useMemo(() => sessionIdentityKey(session ?? null), [session]);
 
   const [screenLoading, setScreenLoading] = useState(true);
   const [screenError, setScreenError] = useState<string | null>(null);

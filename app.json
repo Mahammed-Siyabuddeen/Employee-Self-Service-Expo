@@ -9,9 +9,16 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.siyab615.EmployeeSelfService",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
     },
     "android": {
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -20,7 +27,11 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.siyab615.EmployeeSelfService"
+      "package": "com.siyab615.EmployeeSelfService",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -41,6 +52,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow EmployeeSelfService to use the camera for QR sign-in."
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "experiments": {
@@ -50,8 +67,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "0990d7b0-199e-4ceb-9369-9cc8a71600f1"
+        "projectId": "262abbfc-cd4b-4044-a818-9ee2e560fc35"
       }
-    }
+    },
+    "owner": "siyab615"
   }
 }

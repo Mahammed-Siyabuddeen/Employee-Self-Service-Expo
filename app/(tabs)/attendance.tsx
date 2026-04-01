@@ -2,11 +2,15 @@ import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/contexts/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { sessionIdentityKey } from '@/lib/session';
 import { getEmployee } from '@/lib/leave-application';
 import {
   ATTENDANCE_PAGE_SIZE,
+  type AttendanceMonthOverview,
   type AttendanceDoc,
+  fetchCurrentMonthOverview,
   fetchAttendancePage,
 } from '@/lib/attendance';
 import { formatGregorianMonthYear, formatGregorianShortWeekdayDate } from '@/lib/display-datetime';
@@ -114,6 +118,8 @@ export default function AttendanceScreen() {
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme() ?? 'light';
   const c = Colors[colorScheme];
+  const { session } = useAuth();
+  const sessionKey = sessionIdentityKey(session);
 
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [rows, setRows] = useState<AttendanceDoc[]>([]);
@@ -121,6 +127,8 @@ export default function AttendanceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [monthOverview, setMonthOverview] = useState<AttendanceMonthOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
 
   const loadingMoreRef = useRef(false);
   const hasMoreRef = useRef(true);
@@ -133,26 +141,47 @@ export default function AttendanceScreen() {
     hasMoreRef.current = page.length >= ATTENDANCE_PAGE_SIZE;
   }, []);
 
+  const loadOverview = useCallback(async (emp: string) => {
+    setOverviewLoading(true);
+    try {
+      const summary = await fetchCurrentMonthOverview(emp);
+      setMonthOverview(summary);
+    } finally {
+      setOverviewLoading(false);
+    }
+  }, []);
+
   const initialize = useCallback(async () => {
     setError(null);
     setInitialLoading(true);
     try {
       const emp = await getEmployee();
       setEmployeeId(emp.name);
-      await loadFirstPage(emp.name);
+      await Promise.all([loadFirstPage(emp.name), loadOverview(emp.name)]);
     } catch (e) {
       setEmployeeId(null);
       setRows([]);
+      setMonthOverview(null);
       setError(e instanceof Error ? e.message : 'Could not load attendance.');
       hasMoreRef.current = false;
     } finally {
       setInitialLoading(false);
     }
-  }, [loadFirstPage]);
+  }, [loadFirstPage, loadOverview]);
 
   useEffect(() => {
-    initialize();
-  }, [initialize]);
+    if (!sessionKey) {
+      setEmployeeId(null);
+      setRows([]);
+      setMonthOverview(null);
+      setError(null);
+      setInitialLoading(false);
+      hasMoreRef.current = false;
+      return;
+    }
+    hasMoreRef.current = true;
+    void initialize();
+  }, [sessionKey, initialize]);
 
   const onRefresh = useCallback(async () => {
     if (!employeeId) {
@@ -162,13 +191,13 @@ export default function AttendanceScreen() {
     setRefreshing(true);
     setError(null);
     try {
-      await loadFirstPage(employeeId);
+      await Promise.all([loadFirstPage(employeeId), loadOverview(employeeId)]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Refresh failed.');
     } finally {
       setRefreshing(false);
     }
-  }, [employeeId, initialize, loadFirstPage]);
+  }, [employeeId, initialize, loadFirstPage, loadOverview]);
 
   const loadMore = useCallback(async () => {
     if (!employeeId || loadingMoreRef.current || !hasMoreRef.current) return;
@@ -218,18 +247,45 @@ export default function AttendanceScreen() {
           onEndReachedThreshold={0.35}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
-            error ? (
-              <View style={[styles.banner, { borderColor: c.error, backgroundColor: `${c.error}10` }]}>
-                <ThemedText style={{ color: c.error, flex: 1 }}>{error}</ThemedText>
-                <Pressable onPress={initialize} accessibilityRole="button">
-                  <ThemedText type="link">Retry</ThemedText>
-                </Pressable>
+            <View style={styles.headerWrap}>
+              <View style={[styles.overviewCard, { borderColor: c.border, backgroundColor: c.surface }]}>
+                <View style={styles.overviewTop}>
+                  <ThemedText type="defaultSemiBold" style={styles.overviewTitle}>
+                    {monthOverview?.monthLabel ?? 'Current Month'}
+                  </ThemedText>
+                  {overviewLoading ? <ActivityIndicator size="small" color={c.tint} /> : null}
+                </View>
+                <View style={styles.metricsRow}>
+                  <View style={[styles.metricBox, { backgroundColor: `${c.tint}12` }]}>
+                    <ThemedText style={[styles.metricLabel, { color: c.textMuted }]}>Attendance</ThemedText>
+                    <ThemedText style={[styles.metricValue, { color: c.tint }]}>
+                      {monthOverview?.presentCount ?? 0}
+                    </ThemedText>
+                  </View>
+                  <View style={[styles.metricBox, { backgroundColor: `${c.error}10` }]}>
+                    <ThemedText style={[styles.metricLabel, { color: c.textMuted }]}>Absent</ThemedText>
+                    <ThemedText style={[styles.metricValue, { color: c.error }]}>
+                      {monthOverview?.absentCount ?? 0}
+                    </ThemedText>
+                  </View>
+                </View>
+                <ThemedText style={[styles.overviewSubtext, { color: c.textMuted }]}>
+                  Total marked days: {monthOverview?.totalCount ?? 0}
+                </ThemedText>
               </View>
-            ) : (
-              <ThemedText style={[styles.intro, { color: c.textMuted }]}>
-                Newest days first. Pull to refresh. Scroll for more.
-              </ThemedText>
-            )
+              {error ? (
+                <View style={[styles.banner, { borderColor: c.error, backgroundColor: `${c.error}10` }]}>
+                  <ThemedText style={{ color: c.error, flex: 1 }}>{error}</ThemedText>
+                  <Pressable onPress={initialize} accessibilityRole="button">
+                    <ThemedText type="link">Retry</ThemedText>
+                  </Pressable>
+                </View>
+              ) : (
+                <ThemedText style={[styles.intro, { color: c.textMuted }]}>
+                  Newest days first. Pull to refresh. Scroll for more.
+                </ThemedText>
+              )}
+            </View>
           }
           ListFooterComponent={
             loadingMore ? (
@@ -305,6 +361,48 @@ const styles = StyleSheet.create({
   },
   listEmptyGrow: {
     flexGrow: 1,
+  },
+  headerWrap: {
+    gap: 10,
+    marginBottom: 2,
+  },
+  overviewCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
+  overviewTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 22,
+  },
+  overviewTitle: {
+    fontSize: 15,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  metricBox: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+  },
+  metricLabel: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  metricValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
+  overviewSubtext: {
+    fontSize: 12,
+    lineHeight: 16,
   },
   intro: {
     fontSize: 13,

@@ -13,6 +13,23 @@ export type AttendanceDoc = {
 };
 
 type ListResponse = { data?: Partial<AttendanceDoc>[] };
+export type AttendanceMonthOverview = {
+  monthLabel: string;
+  presentCount: number;
+  absentCount: number;
+  totalCount: number;
+};
+
+function toYmd(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function monthLabel(d: Date): string {
+  return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(d);
+}
 
 function parseErrorBody(text: string): string {
   try {
@@ -73,4 +90,46 @@ export async function fetchAttendancePage(
       };
     })
     .filter((r) => r.attendance_date.length > 0);
+}
+
+export async function fetchCurrentMonthOverview(
+  employeeId: string
+): Promise<AttendanceMonthOverview> {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const filters = encodeURIComponent(
+    JSON.stringify([
+      ['employee', '=', employeeId],
+      ['attendance_date', '>=', toYmd(start)],
+      ['attendance_date', '<=', toYmd(end)],
+    ])
+  );
+  const fields = encodeURIComponent(JSON.stringify(['status']));
+  const orderBy = encodeURIComponent('attendance_date desc');
+  const res = await frappeFetch(
+    `/api/resource/Attendance?filters=${filters}&fields=${fields}&order_by=${orderBy}&limit_start=0&limit_page_length=120`,
+    { method: 'GET' }
+  );
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(parseErrorBody(text));
+  }
+  const json = JSON.parse(text) as ListResponse;
+  const statuses = (json.data ?? []).map((r) =>
+    typeof r.status === 'string' ? r.status.toLowerCase() : ''
+  );
+  const presentCount = statuses.filter(
+    (status) =>
+      status.includes('present') || status.includes('work from home') || status.includes('half')
+  ).length;
+  const absentCount = statuses.filter(
+    (status) => status.includes('absent') || status.includes('on leave')
+  ).length;
+  return {
+    monthLabel: monthLabel(now),
+    presentCount,
+    absentCount,
+    totalCount: statuses.length,
+  };
 }
